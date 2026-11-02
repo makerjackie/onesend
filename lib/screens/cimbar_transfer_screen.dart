@@ -15,6 +15,7 @@ import '../core/envelope.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../services/cimbar_bridge.dart';
 import '../services/cimbar_camera_frames.dart';
+import '../services/cimbar_native_file.dart';
 import '../services/file_service.dart';
 import '../services/transfer_store.dart';
 import '../widgets/stored_file_actions.dart';
@@ -117,6 +118,7 @@ class _CimbarTransferScreenState extends State<CimbarTransferScreen>
   Timer? _engineReadyTimer;
   DateTime? _lastNativeFeedAt;
   bool _nativeFeedBusy = false;
+  bool _nativeSendFileBusy = false;
 
   String? _error;
   _CimbarStatus _status = _CimbarStatus.loading;
@@ -918,9 +920,38 @@ class _CimbarTransferScreenState extends State<CimbarTransferScreen>
     }
   }
 
-  void _chooseSendFile() {
+  Future<void> _chooseSendFile() async {
     if (!_pageReady || _controller == null || !_isSending) return;
-    unawaited(_runWebViewScript('OneSendCimbar.chooseFile();'));
+    if (!Platform.isIOS) {
+      await _runWebViewScript('OneSendCimbar.chooseFile();');
+      return;
+    }
+    if (_nativeSendFileBusy) return;
+    final controller = _controller!;
+    _setState(() => _nativeSendFileBusy = true);
+    try {
+      // UIDocumentPicker selects existing files only. WKWebView's HTML picker
+      // also offers video capture and can terminate the app for microphone TCC.
+      final file = await openFile();
+      if (file == null || !mounted || controller != _controller) return;
+      if (await file.length() > cimbarMobileMaxFileBytes) {
+        _handleTransferTooLarge();
+        return;
+      }
+      await uploadCimbarNativeFile(file, (script) async {
+        if (!mounted || controller != _controller) {
+          throw StateError('CIMBAR sender was closed');
+        }
+        await controller.runJavaScript(script);
+      }, maxBytes: cimbarMobileMaxFileBytes);
+    } catch (error, stack) {
+      debugPrint('[OneSend CIMBAR] document selection failed: $error\n$stack');
+      if (mounted && controller == _controller) {
+        _handleBridgeFailure(_l10n.cimbarBridgeError);
+      }
+    } finally {
+      if (mounted) _setState(() => _nativeSendFileBusy = false);
+    }
   }
 
   void _toggleSendPause(bool paused) {
@@ -1186,7 +1217,9 @@ class _CimbarTransferScreenState extends State<CimbarTransferScreen>
               children: [
                 if (_isSending) ...[
                   OutlinedButton.icon(
-                    onPressed: _pageReady ? _chooseSendFile : null,
+                    onPressed: _pageReady && !_nativeSendFileBusy
+                        ? _chooseSendFile
+                        : null,
                     icon: const Icon(Icons.attach_file_rounded),
                     label: Text(l10n.chooseFile),
                   ),

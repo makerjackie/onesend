@@ -30,6 +30,7 @@ void main() {
     }
 
     expect(ios, contains('NSCameraUsageDescription'));
+    expect(ios, isNot(contains('NSMicrophoneUsageDescription')));
     expect(ios, isNot(contains('NSLocalNetworkUsageDescription')));
     expect(ios, isNot(contains('NSBonjourServices')));
     expect(ios, isNot(contains('NSAppTransportSecurity')));
