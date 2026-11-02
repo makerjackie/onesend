@@ -46,7 +46,7 @@ void main() {
       find.byKey(const ValueKey<String>('settings-version-footer')),
       findsOneWidget,
     );
-    expect(find.text('1.5.4（202611022324）'), findsOneWidget);
+    expect(find.text('1.5.4（202611021553）'), findsOneWidget);
   });
 
   testWidgets(

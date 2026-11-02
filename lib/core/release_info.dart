@@ -26,7 +26,7 @@ const String oneSendReleaseVersion = String.fromEnvironment(
 
 const String oneSendReleasePublishedAt = String.fromEnvironment(
   'ONESEND_RELEASE_PUBLISHED_AT',
-  defaultValue: '202611022324',
+  defaultValue: '202611021553',
 );
 
 const OneSendReleaseInfo oneSendReleaseInfo = OneSendReleaseInfo(
